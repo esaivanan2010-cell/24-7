@@ -314,17 +314,18 @@ Auth={
   joinOnly(){this.show(H('Have a code?')+F('pc','Partner code')+'<button class="pill big" id="go">Continue</button><p>You will log in or sign up first, then we pair you.</p>',()=>{
     $('#go').onclick=()=>{this.pend=$('#pc').value.trim().toUpperCase()||null;this.login()}})},
   async redeem(code){const {data,error}=await sb.rpc('redeem_pairing_code',{p_code:code});if(error)throw error;if(data.error){toast(data.error);return false}return true},
+  async paired(){const r=await sb.rpc('my_partnership');if(r.error)throw r.error;return{data:r.data}},
   async after(){try{const {data:{user}}=await sb.auth.getUser();if(!user)return go('welcome');this.in=true;
     const p=await sb.from('profiles').select('name').eq('id',user.id).maybeSingle();if(p.data)S.names[me]=p.data.name;
-    let pr=await sb.from('partnerships').select('id').maybeSingle();
-    if(!pr.data&&this.pend){const c=this.pend;this.pend=null;if(await this.redeem(c))pr=await sb.from('partnerships').select('id').maybeSingle()}
+    let pr=await this.paired();
+    if(!pr.data&&this.pend){const c=this.pend;this.pend=null;if(await this.redeem(c))pr=await this.paired()}
     if(pr.data){closeSheet();go('home')}else this.pair()}catch(e){toast(e.message)}},
   pair(){this.show(H('Pair up ♡')+'<button class="pill big" id="mk">Create invite code</button><div id="cd" style="text-align:center;margin:10px 0"></div>'+F('jc','Or enter your partner’s code')+'<div class="row"><button class="pill" id="jn">Join</button><button class="pill" id="lo">Log out</button></div>',()=>{
     $('#mk').onclick=ev=>this.run(ev.target,async()=>{const {data,error}=await sb.rpc('create_pairing_code');if(error)throw error;
       const link=location.origin+location.pathname+'?pair='+data;
       $('#cd').innerHTML=`<div class="hand" style="font-size:44px;letter-spacing:4px">${data}</div><small>Valid for 24 hours. Share the code or a link.</small><br><button class="chip" id="cp" style="padding:0 14px;margin-top:6px">Copy link</button>`;
       $('#cp').onclick=()=>navigator.clipboard.writeText(link).then(()=>toast('Link copied ♡'),()=>toast('Could not copy. Share the code instead.'));
-      clearInterval(this.iv);this.iv=setInterval(async()=>{const r=await sb.from('partnerships').select('id').maybeSingle();if(r.data){clearInterval(this.iv);closeSheet();toast('Paired ♡');go('home')}},4000)});
+      clearInterval(this.iv);this.iv=setInterval(async()=>{const r=await this.paired();if(r.data){clearInterval(this.iv);closeSheet();toast('Paired ♡');go('home')}},4000)});
     $('#jn').onclick=ev=>this.run(ev.target,async()=>{if(await this.redeem($('#jc').value.trim().toUpperCase())){clearInterval(this.iv);closeSheet();toast('Paired ♡');go('home')}});
     $('#lo').onclick=()=>this.logout()})},
   async logout(){clearInterval(this.iv);await sb.auth.signOut().catch(()=>{});this.in=false;closeSheet();go('welcome')},
